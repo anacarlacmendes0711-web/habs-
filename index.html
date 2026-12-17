@@ -142,7 +142,14 @@ S.habits.forEach(h=>{if(!IC[h.icon])h.icon='star';if(h.rec=='time'){h.rec='measu
 let SYN=null,syt=0;
 const save=()=>{S.ts=Date.now();try{localStorage.setItem('mevak',JSON.stringify(S))}catch(e){}clearTimeout(syt);syt=setTimeout(push,1500)};
 async function push(){if(!SYN)return;try{await SYN.set({json:JSON.stringify(S),ts:S.ts})}catch(e){}}
-async function pull(){if(!SYN)return false;try{const r=await SYN.get();if(!r.exists)return false;const d=r.data();if(d&&d.ts>(S.ts||0)){S=Object.assign({habits:[],logs:{},ws:0,hl:true,theme:'auto'},JSON.parse(d.json));try{localStorage.setItem('mevak',JSON.stringify(S))}catch(e){}applyTheme();return true}}catch(e){}return false}
+async function pull(){if(!SYN)return false;try{const r=await SYN.get();if(!r.exists)return false;const d=r.data();if(d&&d.ts>(S.ts||0)){try{localStorage.setItem('mevak_prev',JSON.stringify(S))}catch(e){}S=Object.assign({habits:[],logs:{},ws:0,hl:true,theme:'auto'},JSON.parse(d.json));try{localStorage.setItem('mevak',JSON.stringify(S))}catch(e){}applyTheme();return true}}catch(e){}return false}
+let FB=null,FBU=null;
+async function fbInit(){try{if(typeof claude!='undefined'||!/^https?:$/.test(location.protocol)||/claude\.(ai|com)/.test(location.hostname))return;
+ const B='https://www.gstatic.com/firebasejs/10.12.2/',[a,au,fs]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js'),import(B+'firebase-firestore.js')]);
+ const app=a.initializeApp({apiKey:"AIzaSyAJ7HRGyN4pNJajysSBXzgNfG5T4mJL9uA",authDomain:"habs-8b3ff.firebaseapp.com",projectId:"habs-8b3ff",storageBucket:"habs-8b3ff.firebasestorage.app",messagingSenderId:"363352000507",appId:"1:363352000507:web:6a4164790b85a8bd276d5e"}),auth=au.getAuth(app),db=fs.getFirestore(app);
+ FB={signIn:()=>au.signInWithPopup(auth,new au.GoogleAuthProvider()),out:()=>au.signOut(auth)};
+ au.onAuthStateChanged(auth,async u=>{FBU=u;if(u){const ref=fs.doc(db,'users',u.uid);SYN={get:async()=>{const s=await fs.getDoc(ref);return{exists:s.exists(),data:()=>s.data()}},set:o=>fs.setDoc(ref,o)};if(!(await pull()))await push();render()}else{SYN=null;render();const w=()=>document.getElementById('sp')?setTimeout(w,800):fbAsk();if(!S.noLogin)w()}})}catch(e){console.warn(e)}}
+function fbAsk(){if(!FB||FBU||$('#md').innerHTML)return;$('#md').innerHTML=`<div class="shade c qs"><div class="mdl qc"><div class="ic" style="width:56px;height:56px;margin:0 auto 12px;background:var(--js);color:var(--ax)">${ic('lock',28)}</div><b style="font-size:18px">Entrar para sincronizar</b><p style="color:var(--mu);font-size:14px;line-height:1.5">Entre com o Google para guardar os hábitos na nuvem e usar no celular e no tablet.</p><button class="sv" data-a="fbin">Entrar com Google</button><button data-a="fbno" style="display:block;margin:14px auto 0;color:var(--mu);font-size:13px;font-weight:700">Agora não</button></div></div>`}
 async function syncInit(){try{if(typeof claude=='undefined')return;const[db,us]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!us)return;SYN=db.collection('data/users/'+await us.id()).doc('mevak');if(!(await pull()))await push();render()}catch(e){SYN=null}}
 const p2=n=>String(n).padStart(2,'0'),K=(y,m,d)=>y+'-'+p2(m+1)+'-'+p2(d),KD=d=>K(d.getFullYear(),d.getMonth(),d.getDate()),TK=KD(T),$=s=>document.querySelector(s);
 const dim=(y,m)=>new Date(y,m+1,0).getDate(),val=(h,k)=>(S.logs[h.id]||{})[k]||0,raw=(h,k)=>{const v=val(h,k);return h.rec=='count'?v>=h.goal:v>0},
@@ -231,7 +238,7 @@ function render(){const m0=document.querySelector('main'),keep=m0&&lastV==V+D,st
  $('#app').innerHTML=`<div class="top">${V=='det'?`<button class="ib" data-a="back">${ic('back')}</button>`:`<button class="ib" data-a="menu">${ic('menu')}</button>`}<h1 class="${V=='grid'?'nm':''}">${t}</h1>${V=='det'?`<button class="ib" data-a="edit" data-i="${D}">${ic('edit')}</button>`:`<button class="ib" data-a="new">${ic('plus')}</button>`}</div>
  <main ${keep?'style="animation:none"':''}>${{today:vToday,grid:vGrid,list:vList,charts:vCharts,det:vDet}[V]()}</main>
  ${V!='det'?`<div class="nav">${[['today','target'],['grid','grid'],['list','list'],['charts','chart']].map(([k,i])=>`<button class="${V==k?'on':''}" data-a="v" data-v="${k}">${ic(i)}</button>`).join('')}</div>`:''}`;
- $('#dr').innerHTML=`<h2 style="margin:0 0 4px">habs</h2><p style="margin:0 0 12px;font-size:13px;color:var(--mu)">Configurações · ${SYN?'dados na sua conta':'dados só neste aparelho'}</p>
+ $('#dr').innerHTML=`<h2 style="margin:0 0 4px">habs</h2><p style="margin:0 0 12px;font-size:13px;color:var(--mu)">Configurações · ${SYN?'dados na sua conta':'dados só neste aparelho'}</p>${FB?(FBU?`<div class="opt"><span class="ic">${ic('smile')}</span><span style="font-size:13px;word-break:break-all">${esc(FBU.email||'')}</span><button class="pill" data-a="fbout" style="padding:6px 12px">Sair</button></div>`:`<button class="opt" data-a="fbin"><span class="ic">${ic('lock')}</span><span>Entrar com Google</span></button>`):''}
  <div class="opt"><span class="ic">${ic('cal')}</span><span>Início da semana</span><span class="seg"><button class="${S.ws==0?'on':''}" data-a="wss" data-v="0">Dom</button><button class="${S.ws==1?'on':''}" data-a="wss" data-v="1">Seg</button></span></div>
  <button class="opt" data-a="hl"><span class="ic">${ic('target')}</span><span>Destacar o dia atual</span><i class="tg ${S.hl?'on':''}"></i></button>
  
@@ -291,6 +298,9 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(
  else if(a=='arch'){const h=S.habits.find(x=>x.id==E.id);h.arch=!h.arch;save();close();V='grid';render()}
  else if(a=='arcv')archv();
  else if(a=='unarch'){S.habits.find(x=>x.id==i).arch=false;save();archv();render()}
+ else if(a=='fbin'){$('#md').innerHTML='';$('#dr').classList.remove('o');FB&&FB.signIn().catch(e=>console.warn(e))}
+ else if(a=='fbno'){S.noLogin=true;save();$('#md').innerHTML=''}
+ else if(a=='fbout'){FB&&FB.out();S.noLogin=true;save();$('#dr').classList.remove('o')}
  else if(a=='qx'){const e=$('#md .shade');if(e){e.classList.add('out');setTimeout(()=>{$('#md').innerHTML=''},480)}}
  else if(a=='dk'){S.dark=!isDark();save();applyTheme();render()}
  else if(a=='qsh')qsheet();
@@ -307,7 +317,7 @@ const TH=[['#4F76B0','#C3D2EA'],['#D9708E','#F8CFDB'],['#6F9B55','#CBE0B8'],['#9
 const isDark=()=>S.dark===undefined?!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches):!!S.dark;
 function applyTheme(){const d=isDark();document.documentElement.classList.toggle('dk',d);const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=d?'#1F140A':'#F2EAE0'}
 function archv(){$('#dr').classList.remove('o');const A=S.habits.filter(h=>h.arch);$('#ov').innerHTML=`<div class="shade"><div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><h2 style="margin:0;font-size:18px">Arquivados</h2><button class="sv" data-a="x">Pronto</button></div>${A.map(h=>`<div class="row">${head(h)}<b style="flex:1">${h.name}${h.fin?'<small style="display:block;font-weight:600;color:var(--mu)">Desafio concluído</small>':''}</b><button class="sv" data-a="unarch" data-i="${h.id}" style="padding:8px 14px;font-size:13px">Restaurar</button></div>`).join('')||'<p style="color:var(--mu)">Nenhum hábito arquivado.</p>'}</div></div>`}
-applyTheme();render();syncInit();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull().then(x=>{if(x)render()})});(function(){const sp=$('#sp');if(!sp)return;const E='cubic-bezier(.16,1,.3,1)',A=(el,kf,o)=>el&&el.animate?el.animate(kf,Object.assign({fill:'both'},o)):null;
+applyTheme();render();syncInit();fbInit();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull().then(x=>{if(x)render()})});(function(){const sp=$('#sp');if(!sp)return;const E='cubic-bezier(.16,1,.3,1)',A=(el,kf,o)=>el&&el.animate?el.animate(kf,Object.assign({fill:'both'},o)):null;
 A($('#sg'),[{clipPath:'inset(0 50% 0 50%)'},{clipPath:'inset(0 0 0 0)'}],{duration:900,delay:100,easing:E});
 A($('#sb'),[{clipPath:'inset(100% 0 0 0)',transform:'translateY(14px)'},{clipPath:'inset(0 0 0 0)',transform:'none'}],{duration:1500,delay:500,easing:E});
 document.querySelectorAll('.se').forEach(x=>A(x,[{transform:'scaleY(0)',offset:0},{transform:'scaleY(0)',offset:.31},{transform:'scaleY(1.08)',offset:.4},{transform:'scaleY(1)',offset:.44},{transform:'scaleY(1)',offset:.655},{transform:'scaleY(.08)',offset:.665},{transform:'scaleY(1)',offset:.7},{transform:'scaleY(1)',offset:.825},{transform:'scaleY(.08)',offset:.835},{transform:'scaleY(1)',offset:.865},{transform:'scaleY(1)',offset:1}],{duration:5000,easing:'ease-in-out'}));
